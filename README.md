@@ -54,6 +54,8 @@ Rust (stable), CMake, NASM, Ninja, and on Windows the Visual Studio C++ build to
 cargo build --release --bin droid
 ```
 
+The program needs the [Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) and, for web pages, the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/); most PCs have both. A ready `droid.exe` is attached to every CI run.
+
 `support/support.dex`, the Java part, is already built. To rebuild it you need a JDK, `r8.jar` and class signatures made from your own copy of the system: see `support/build.sh`.
 
 ## Run

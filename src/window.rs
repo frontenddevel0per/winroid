@@ -85,6 +85,8 @@ impl ApplicationHandler<Cmd> for App {
         let w = Arc::new(l.create_window(a).expect("окно не создалось"));
         // место от хозяина — это верх картинки, а не заголовка: иначе низ уезжает под панель задач
         if let (Some((x, y, _)), Ok(i), Ok(o)) = (place, w.inner_position(), w.outer_position()) { let f = w.scale_factor(); w.set_outer_position(winit::dpi::PhysicalPosition::new((x as f64 * f) as i32, (y as f64 * f) as i32 - (i.y - o.y))) } 
+        // места не дали — посередине, целиком над панелью задач (Windows сама ставит как придётся)
+        if let (None, Some(m)) = (place, w.current_monitor()) { let (m, p, o) = (m.size(), m.position(), w.outer_size()); w.set_outer_position(winit::dpi::PhysicalPosition::new(p.x + (m.width as i32 - o.width as i32) / 2, p.y + ((m.height as f32 * 0.95) as i32 - o.height as i32).max(0) / 2)) }
         // видеокарта — до первого рисования процессором: после него формат пикселей окна уже не поменять
         #[cfg(windows)]
         let handle = { use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle}; match w.window_handle().map(|h| h.as_raw()) { Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(), _ => 0 } };
