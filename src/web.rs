@@ -70,6 +70,10 @@ mod win {
         pub fn ask(&self, l: String) { let _ = self.tx.send(l); unsafe { let _ = PostThreadMessageW(self.tid, WM_APP, WPARAM(0), LPARAM(0)); } }
     }
     /// Всё, что одно на приложение: окружение Edge, видеокарта, страницы.
+    /// Как зовут приложение (заголовок окна) — в вопросы человеку: адрес страницы приложение может выдумать.
+    static WHO: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    /// В чём человек отказал: до закрытия приложения больше не спрашиваем, с какой бы страницы ни просили.
+    static DENIED: std::sync::Mutex<Vec<i32>> = std::sync::Mutex::new(vec![]);
     struct All { me: RefCell<std::rc::Weak<All>>, env: RefCell<Env>, out: RefCell<Vec<Value>>, pages: RefCell<HashMap<i64, Rc<Page>>>, dir: PathBuf, proxy: (u64, String, String), pid: u32, hwnd: HWND, gfx: RefCell<Option<Gfx>> }
     enum Env { No, Wait(Vec<Value>), Ok(ICoreWebView2Environment), Bad }
     #[derive(Clone)]
@@ -103,7 +107,7 @@ mod win {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let c = WNDCLASSW { lpfnWndProc: Some(proc), lpszClassName: w!("WinroidWeb"), ..Default::default() }; RegisterClassW(&c);
                 let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), w!("WinroidWeb"), w!(""), WS_OVERLAPPED, 0, 0, 100, 100, Some(HWND_MESSAGE), None, None, None).unwrap_or_default();
-                if let Some(d) = v["data"].as_str() { let _ = std::fs::remove_dir_all(PathBuf::from(d).join("web").join("up")); } let g = gfx().inspect_err(|e| eprintln!("страницы: графика: {e}")).ok(); let s = |k: &str| v["proxy"][k].as_str().unwrap_or("").to_string();
+                if let Some(d) = v["data"].as_str() { let _ = std::fs::remove_dir_all(PathBuf::from(d).join("web").join("up")); } if let Some(x) = v["title"].as_str() { let _ = WHO.set(x.into()); } let g = gfx().inspect_err(|e| eprintln!("страницы: графика: {e}")).ok(); let s = |k: &str| v["proxy"][k].as_str().unwrap_or("").to_string();
                 let a = Rc::new(All { me: Default::default(), env: RefCell::new(Env::No), out: Default::default(), pages: Default::default(), dir: v["data"].as_str().map(PathBuf::from).unwrap_or_default().join("web"), proxy: (v["proxy"]["port"].as_u64().unwrap_or(0), s("user"), s("pass")), pid, hwnd, gfx: RefCell::new(g) }); *a.me.borrow_mut() = Rc::downgrade(&a); a
             }
         }
@@ -133,7 +137,7 @@ mod win {
     struct St { ctl: Option<ICoreWebView2CompositionController>, web: Option<ICoreWebView2>, queue: VecDeque<Value>, busy: u32, asks: HashMap<i64, Ask>, next: i64, own: bool, html: Option<(String, String)>, every: bool, script: String, size: (i32, i32), scale: f64, /// видна ли страница: спрятанную не снимаем вовсе
         shown: bool, host: Option<ContainerVisual>, cap: Option<Cap>, closed: bool, main: String, /// прокси спросил пароль: тот же запрос сейчас придёт ещё раз, `was` — был ли он от самого приложения
         again: bool, was: bool, /// вопросы к человеку, на которые он ещё не ответил, и его отказы (адрес, что просили)
-        human: Vec<(Ask, Arc<AtomicU8>, (String, i32))>, denied: Vec<(String, i32)> }
+        human: Vec<(Ask, Arc<AtomicU8>, i32)> }
     struct Cap { pool: Direct3D11CaptureFramePool, ses: GraphicsCaptureSession, size: (i32, i32), stage: Option<ID3D11Texture2D>, map: HANDLE, view: *mut u8, n: u32, away: bool, last: Option<Direct3D11CaptureFrame>, /// сколько подряд кадров ничем не отличались и до какого времени новых не смотреть
         same: u32, rest: Option<Instant> }
     impl Drop for Cap { fn drop(&mut self) { let _ = self.ses.Close(); let _ = self.pool.Close(); unsafe { let _ = UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.view as _ }); let _ = CloseHandle(self.map); } } }
@@ -190,7 +194,7 @@ if(window===top){let q=0;const sc=()=>{q=0;const e=document.scrollingElement;if(
                 if let Ok(x) = w.cast::<ICoreWebView2_10>() { let (p, a) = (self.clone(), all.clone()); x.add_BasicAuthenticationRequested(&BasicAuthenticationRequestedEventHandler::create(Box::new(move |_, e| {
                     let Some(e) = e else { return Ok(()) }; let u = get(|x| e.Uri(x)); let ch = get(|x| e.Challenge(x));
                     // пароль прокси знает только посредник: приложению и странице его не говорим
-                    if a.proxy.0 > 0 && u.starts_with(&format!("http://127.0.0.1:{}", a.proxy.0)) { let r = e.Response()?; r.SetUserName(&HSTRING::from(&a.proxy.1))?; r.SetPassword(&HSTRING::from(&a.proxy.2))?; p.s.borrow_mut().again = true; return Ok(()) }
+                    if a.proxy.0 > 0 && u.strip_suffix('/').unwrap_or(&u) == format!("http://127.0.0.1:{}", a.proxy.0) { let r = e.Response()?; r.SetUserName(&HSTRING::from(&a.proxy.1))?; r.SetPassword(&HSTRING::from(&a.proxy.2))?; p.s.borrow_mut().again = true; return Ok(()) }
                     let d = e.GetDeferral()?; let n = p.keep(Ask::Auth(e.clone(), d)); a.say(p.id, "auth", json!({"k": n, "url": u, "ask": ch})); Ok(())
                 })), &mut t)?; }
                 if let Ok(x) = w.cast::<ICoreWebView2_14>() { let (p, a) = (self.clone(), all.clone()); x.add_ServerCertificateErrorDetected(&ServerCertificateErrorDetectedEventHandler::create(Box::new(move |_, e| {
@@ -260,14 +264,14 @@ if(window===top){let q=0;const sc=()=>{q=0;const e=document.scrollingElement;if(
         /// программа, вне песочницы. Остальное (буфер обмена, уведомления, шрифты…) страницам не даём вовсе.
         fn person(&self, e: ICoreWebView2PermissionRequestedEventArgs, d: ICoreWebView2Deferral) -> Result<()> {
             let mut k = COREWEBVIEW2_PERMISSION_KIND(0); unsafe { e.PermissionKind(&mut k)?; } let u = get(|x| unsafe { e.Uri(x) }); let host = u.split('/').nth(2).unwrap_or("").to_string();
-            let what = match k { COREWEBVIEW2_PERMISSION_KIND_CAMERA => "камере", COREWEBVIEW2_PERMISSION_KIND_MICROPHONE => "микрофону", COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION => "местоположению", _ => return permit(&e, &d, false) }; let key = (host.clone(), k.0);
-            let mut s = self.s.borrow_mut(); if host.is_empty() || !s.human.is_empty() || s.denied.contains(&key) { drop(s); return permit(&e, &d, false) }
+            let what = match k { COREWEBVIEW2_PERMISSION_KIND_CAMERA => "камере", COREWEBVIEW2_PERMISSION_KIND_MICROPHONE => "микрофону", COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION => "местоположению", _ => return permit(&e, &d, false) }; let key = k.0;
+            let mut s = self.s.borrow_mut(); if host.is_empty() || !s.human.is_empty() || DENIED.lock().unwrap().contains(&key) { drop(s); return permit(&e, &d, false) }
             let (got, tid) = (Arc::new(AtomicU8::new(0)), unsafe { GetCurrentThreadId() }); s.human.push((Ask::Perm(e, d), got.clone(), key));
-            std::thread::spawn(move || unsafe { let r = MessageBoxW(None, &HSTRING::from(format!("Страница {host} просит доступ к {what} этого компьютера.\n\nРазрешить?")), w!("Доступ для страницы"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND); got.store(if r == IDYES { 1 } else { 2 }, SeqCst); let _ = PostThreadMessageW(tid, WM_NULL, WPARAM(0), LPARAM(0)); }); Ok(())
+            std::thread::spawn(move || unsafe { let r = MessageBoxW(None, &HSTRING::from(format!("{} просит доступ к {what} этого компьютера.\n\nПросьба пришла со страницы {host}, но показывает её и может изменить само приложение.\n\nРазрешить?", WHO.get().map_or("Приложение", |x| x))), w!("Доступ для страницы"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND); got.store(if r == IDYES { 1 } else { 2 }, SeqCst); let _ = PostThreadMessageW(tid, WM_NULL, WPARAM(0), LPARAM(0)); }); Ok(())
         }
         /// Раздать ответы человека.
         fn settle(&self) {
-            loop { let mut s = self.s.borrow_mut(); let Some(i) = s.human.iter().position(|x| x.1.load(SeqCst) > 0) else { return }; let (a, got, key) = s.human.remove(i); let yes = got.load(SeqCst) == 1; if !yes { s.denied.push(key); } drop(s); if let Ask::Perm(e, d) = a { let _ = permit(&e, &d, yes); } }
+            loop { let mut s = self.s.borrow_mut(); let Some(i) = s.human.iter().position(|x| x.1.load(SeqCst) > 0) else { return }; let (a, got, key) = s.human.remove(i); let yes = got.load(SeqCst) == 1; if !yes { DENIED.lock().unwrap().push(key); } drop(s); if let Ask::Perm(e, d) = a { let _ = permit(&e, &d, yes); } }
         }
         fn reply(&self, v: Value) {
             let Some(a) = self.s.borrow_mut().asks.remove(&v["k"].as_i64().unwrap_or(0)) else { return }; let yes = v["ok"] == true;

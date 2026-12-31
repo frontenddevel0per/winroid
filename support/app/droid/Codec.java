@@ -71,7 +71,7 @@ public final class Codec {
         if (!room(k, us)) return -1;
         synchronized (this) { if (h == 0) return -1; for (int i = 0; i < IN; i++) if (!lent[i]) { lent[i] = true; in[i].clear(); return i; } } return -1;
     }
-    public synchronized void queue(int i, int at, int size, long pts, int flags) { if (i < 0 || i >= IN || !lent[i]) throw new IllegalStateException("input buffer " + i + " is not owned by client"); if (at < 0 || size < 0 || at + size > in[i].capacity()) throw new IllegalArgumentException("bad range"); push(h(), in[i], at, size, pts, flags); lent[i] = false; }
+    public synchronized void queue(int i, int at, int size, long pts, int flags) { if (i < 0 || i >= IN || !lent[i]) throw new IllegalStateException("input buffer " + i + " is not owned by client"); if (at < 0 || size < 0 || size > in[i].capacity() - at) throw new IllegalArgumentException("bad range"); push(h(), in[i], at, size, pts, flags); lent[i] = false; }
 
     // ---- выход ----
     public int dequeueOut(MediaCodec.BufferInfo info, long us) {
