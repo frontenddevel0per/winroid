@@ -74,6 +74,8 @@ mod win {
     static WHO: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     /// В чём человек отказал: до закрытия приложения больше не спрашиваем, с какой бы страницы ни просили.
     static DENIED: std::sync::Mutex<Vec<i32>> = std::sync::Mutex::new(vec![]);
+    /// Вопрос на экране — один на все страницы: пачкой окон согласия не выпросить.
+    static ASKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     struct All { me: RefCell<std::rc::Weak<All>>, env: RefCell<Env>, out: RefCell<Vec<Value>>, pages: RefCell<HashMap<i64, Rc<Page>>>, dir: PathBuf, proxy: (u64, String, String), pid: u32, hwnd: HWND, gfx: RefCell<Option<Gfx>> }
     enum Env { No, Wait(Vec<Value>), Ok(ICoreWebView2Environment), Bad }
     #[derive(Clone)]
@@ -137,7 +139,7 @@ mod win {
     struct St { ctl: Option<ICoreWebView2CompositionController>, web: Option<ICoreWebView2>, queue: VecDeque<Value>, busy: u32, asks: HashMap<i64, Ask>, next: i64, own: bool, html: Option<(String, String)>, every: bool, script: String, size: (i32, i32), scale: f64, /// видна ли страница: спрятанную не снимаем вовсе
         shown: bool, host: Option<ContainerVisual>, cap: Option<Cap>, closed: bool, main: String, /// прокси спросил пароль: тот же запрос сейчас придёт ещё раз, `was` — был ли он от самого приложения
         again: bool, was: bool, /// вопросы к человеку, на которые он ещё не ответил, и его отказы (адрес, что просили)
-        human: Vec<(Ask, Arc<AtomicU8>, i32)> }
+        human: Vec<(Ask, Arc<AtomicU8>)> }
     struct Cap { pool: Direct3D11CaptureFramePool, ses: GraphicsCaptureSession, size: (i32, i32), stage: Option<ID3D11Texture2D>, map: HANDLE, view: *mut u8, n: u32, away: bool, last: Option<Direct3D11CaptureFrame>, /// сколько подряд кадров ничем не отличались и до какого времени новых не смотреть
         same: u32, rest: Option<Instant> }
     impl Drop for Cap { fn drop(&mut self) { let _ = self.ses.Close(); let _ = self.pool.Close(); unsafe { let _ = UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.view as _ }); let _ = CloseHandle(self.map); } } }
@@ -265,13 +267,13 @@ if(window===top){let q=0;const sc=()=>{q=0;const e=document.scrollingElement;if(
         fn person(&self, e: ICoreWebView2PermissionRequestedEventArgs, d: ICoreWebView2Deferral) -> Result<()> {
             let mut k = COREWEBVIEW2_PERMISSION_KIND(0); unsafe { e.PermissionKind(&mut k)?; } let u = get(|x| unsafe { e.Uri(x) }); let host = u.split('/').nth(2).unwrap_or("").to_string();
             let what = match k { COREWEBVIEW2_PERMISSION_KIND_CAMERA => "камере", COREWEBVIEW2_PERMISSION_KIND_MICROPHONE => "микрофону", COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION => "местоположению", _ => return permit(&e, &d, false) }; let key = k.0;
-            let mut s = self.s.borrow_mut(); if host.is_empty() || !s.human.is_empty() || DENIED.lock().unwrap().contains(&key) { drop(s); return permit(&e, &d, false) }
-            let (got, tid) = (Arc::new(AtomicU8::new(0)), unsafe { GetCurrentThreadId() }); s.human.push((Ask::Perm(e, d), got.clone(), key));
-            std::thread::spawn(move || unsafe { let r = MessageBoxW(None, &HSTRING::from(format!("{} просит доступ к {what} этого компьютера.\n\nПросьба пришла со страницы {host}, но показывает её и может изменить само приложение.\n\nРазрешить?", WHO.get().map_or("Приложение", |x| x))), w!("Доступ для страницы"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND); got.store(if r == IDYES { 1 } else { 2 }, SeqCst); let _ = PostThreadMessageW(tid, WM_NULL, WPARAM(0), LPARAM(0)); }); Ok(())
+            let mut s = self.s.borrow_mut(); if host.is_empty() || DENIED.lock().unwrap().contains(&key) || ASKING.swap(true, SeqCst) { drop(s); return permit(&e, &d, false) }
+            let (got, tid) = (Arc::new(AtomicU8::new(0)), unsafe { GetCurrentThreadId() }); s.human.push((Ask::Perm(e, d), got.clone()));
+            std::thread::spawn(move || unsafe { let r = MessageBoxW(None, &HSTRING::from(format!("{} просит доступ к {what} этого компьютера.\n\nПросьба пришла со страницы {host}, но показывает её и может изменить само приложение.\n\nРазрешить?", WHO.get().map_or("Приложение", |x| x))), w!("Доступ для страницы"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND); if r != IDYES { DENIED.lock().unwrap().push(key) } ASKING.store(false, SeqCst); got.store(if r == IDYES { 1 } else { 2 }, SeqCst); let _ = PostThreadMessageW(tid, WM_NULL, WPARAM(0), LPARAM(0)); }); Ok(())
         }
         /// Раздать ответы человека.
         fn settle(&self) {
-            loop { let mut s = self.s.borrow_mut(); let Some(i) = s.human.iter().position(|x| x.1.load(SeqCst) > 0) else { return }; let (a, got, key) = s.human.remove(i); let yes = got.load(SeqCst) == 1; if !yes { DENIED.lock().unwrap().push(key); } drop(s); if let Ask::Perm(e, d) = a { let _ = permit(&e, &d, yes); } }
+            loop { let mut s = self.s.borrow_mut(); let Some(i) = s.human.iter().position(|x| x.1.load(SeqCst) > 0) else { return }; let (a, got) = s.human.remove(i); let yes = got.load(SeqCst) == 1; drop(s); if let Ask::Perm(e, d) = a { let _ = permit(&e, &d, yes); } }
         }
         fn reply(&self, v: Value) {
             let Some(a) = self.s.borrow_mut().asks.remove(&v["k"].as_i64().unwrap_or(0)) else { return }; let yes = v["ok"] == true;
