@@ -1,0 +1,1 @@
+package android.icu.text; import android.icu.util.*; public final class RelativeDateTimeFormatter { public enum AbsoluteUnit { DAY } public enum Direction { LAST, THIS, NEXT } public static RelativeDateTimeFormatter getInstance(ULocale l) { return null; } public String format(Direction d, AbsoluteUnit u) { return null; } }

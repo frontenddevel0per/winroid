@@ -1,0 +1,1 @@
+package android.icu.text; import android.icu.util.*; public abstract class TimeZoneNames { public enum NameType { LONG_GENERIC, LONG_STANDARD, LONG_DAYLIGHT, SHORT_GENERIC, SHORT_STANDARD, SHORT_DAYLIGHT } public static TimeZoneNames getInstance(ULocale l) { return null; } public final String getDisplayName(String id, NameType t, long d) { return null; } }

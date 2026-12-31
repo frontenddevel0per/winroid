@@ -1,0 +1,1 @@
+package android.icu.text; import android.icu.util.*; public class DateTimePatternGenerator { public static final int MATCH_HOUR_FIELD_LENGTH = 1 << 11; public static DateTimePatternGenerator getInstance(ULocale l) { return null; } public String getBestPattern(String s, int o) { return null; } }

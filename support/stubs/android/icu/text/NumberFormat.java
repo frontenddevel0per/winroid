@@ -1,0 +1,1 @@
+package android.icu.text; import android.icu.util.*; public abstract class NumberFormat { public static final int NUMBERSTYLE = 0, CURRENCYSTYLE = 1, PERCENTSTYLE = 2; protected static String getPattern(ULocale l, int s) { return null; } public static String getPatternForStyle(ULocale l, int s) { return null; } }

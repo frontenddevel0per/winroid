@@ -1,0 +1,1 @@
+package android.icu.util; public abstract class Calendar { public static Calendar getInstance(ULocale l) { return null; } public int getFirstDayOfWeek() { return 0; } public int getMinimalDaysInFirstWeek() { return 0; } }

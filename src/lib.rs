@@ -1,0 +1,37 @@
+//! Рантайм Android-приложений без виртуальной машины. Этап Б1 — движок Java-кода (DEX).
+#![allow(clippy::missing_safety_doc)]
+pub mod annot;
+pub mod arm;
+pub mod check;
+pub mod class;
+pub mod dex;
+pub mod fps;
+pub mod gc;
+pub mod gpu;
+pub mod handles;
+pub mod heap;
+pub mod insn;
+pub mod interp;
+pub mod natives;
+pub mod net;
+pub mod os;
+pub mod pdf;
+pub mod posix;
+pub mod prof;
+pub mod regex;
+pub mod gfx;
+pub mod gles;
+pub mod media;
+pub mod web;
+pub mod apksig;
+pub mod host;
+pub mod image;
+pub mod jail;
+pub mod jit;
+pub mod res;
+pub mod screen;
+pub mod thread;
+pub mod ucd;
+pub mod vm;
+pub mod window;
+pub mod zip;

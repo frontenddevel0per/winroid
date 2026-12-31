@@ -1,0 +1,1 @@
+package android.icu.text; import android.icu.util.*; public class DateFormatSymbols { public DateFormatSymbols(Class<? extends Calendar> c, ULocale l) {} public String[] getAmPmStrings() { return null; } public String[] getEras() { return null; } public String[] getMonths(int a, int b) { return null; } public String[] getWeekdays(int a, int b) { return null; } }

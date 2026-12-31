@@ -1,0 +1,1 @@
+package android.icu.text; import android.icu.util.*; public class SimpleDateFormat extends DateFormat { public SimpleDateFormat(String p, ULocale l) {} public String toPattern() { return null; } public StringBuffer format(Object o, StringBuffer b, java.text.FieldPosition p) { return null; } public Object parseObject(String s, java.text.ParsePosition p) { return null; } }
