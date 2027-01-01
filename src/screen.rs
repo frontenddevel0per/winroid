@@ -101,6 +101,12 @@ pub fn test_mode(w: i32, h: i32) {
             }
         });
     }
+    // `WR_REC=папка` — запись: 25 кадров в секунду, имя файла — миллисекунды от начала
+    if let Ok(dir) = std::env::var("WR_REC") {
+        let _ = std::fs::create_dir_all(&dir); let (tx, rx) = std::sync::mpsc::channel::<(u128, Image)>();
+        std::thread::spawn(move || for (t, i) in rx { if let Some(d) = i.encode(None, EncodedImageFormat::PNG, None) { let _ = std::fs::write(format!("{dir}/{t:06}.png"), d.as_bytes()); } });
+        std::thread::spawn(move || { let start = Instant::now(); let mut n = 0; loop { n += 1; std::thread::sleep((start + Duration::from_millis(40 * n)).saturating_duration_since(Instant::now())); let Some(mut s) = surfaces::raster_n32_premul((w, h)) else { return }; s.canvas().clear(Color::BLACK); let t = start.elapsed().as_millis(); compose(s.canvas(), w, h); if tx.send((t, s.image_snapshot())).is_err() { return } } });
+    }
     if let Ok(plan) = std::env::var("WR_TAP") {
         std::thread::spawn(move || {
             // `@файл` — живое управление: каждая новая строка файла — действие (`shot имя.png` — снимок рядом с файлом)

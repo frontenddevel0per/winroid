@@ -6,20 +6,39 @@ Run Android apps on Windows **without an emulator**. One app is one ordinary Win
 
 An emulator boots a whole phone to show you one app. Winroid does not: it takes the Java libraries of Android 11 and runs them, together with the app, on an engine written from scratch in Rust. Everything below them — the virtual machine, system services, graphics, network, files — is replaced with a thin layer over Windows.
 
+<p align="center"><img src="docs/demo.webp" width="320" alt="The demo app: three spinning OpenGL cubes, a dialog, a list being scrolled, a toast"></p>
+<p align="center"><sub>The <a href="demo">demo app</a>: real Android views, OpenGL ES, a list of 1000 rows. Recorded on the macOS development build with a 60 Hz screen; on Windows it follows your monitor.</sub></p>
+
 ## What it costs
 
-The same heavy commercial app (ARM64 native code, web pages, animations), the same screen, Ryzen 5 5600X, RTX 5070, Windows 10. CPU is in percent of **one** core.
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/cost-dark.svg"><img src="docs/cost-light.svg" width="880" alt="Memory 3.7 GB and 0.45 GB, start 22 s and 3 s, CPU at rest 10 % and 0.4 % of a core, CPU while scrolling 33 % and 2 %"></picture>
+
+The same heavy commercial app (ARM64 native code, web pages, animations), the same screens, Ryzen 5 5600X, RTX 5070, Windows 10. It is one machine and one app, so read it as an order of magnitude and not as a benchmark.
+
+### Smoothness
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/smooth-dark.svg"><img src="docs/smooth-light.svg" width="880" alt="Opening a screen: 308 frames per second with the JIT, 229 with the interpreter only; slowest frame 7.3 ms and 19.6 ms"></picture>
+
+Opening a screen is the hardest moment: the app runs a lot of Java code at once. While a finished screen moves, Winroid keeps up with the monitor: 392 frames per second on a 390 Hz one. Press F8 in any window to see the frame counter.
+
+<details><summary>The numbers as a table</summary>
 
 | | Google emulator | Winroid |
 |---|---|---|
 | Memory (working set) | ~3700 MB | ~450 MB |
 | Memory (committed) | ~4600 MB | ~1050 MB |
-| CPU, screen is still | ~10 % | ~0.4 % |
-| CPU, constant scrolling | ~33 % | ~2 % |
-| Start of the app | tens of seconds | ~3 s |
+| CPU, screen is still | ~10 % of a core | ~0.4 % |
+| CPU, constant scrolling | ~33 % of a core | ~2 % |
+| Start | ~22 s (boot of the emulator) | ~3 s (the app itself) |
 | System on disk | several GB | 183 MB |
 
-One machine and one app, so read it as an order of magnitude and not as a benchmark.
+| Opening a screen | Interpreter only | With JIT |
+|---|---|---|
+| Frames per second | 229 | 308 |
+| Slowest frame | 19.6 ms | 7.3 ms |
+
+The charts are drawn by `docs/charts.py` from these numbers.
+</details>
 
 ## How it works
 
@@ -69,7 +88,7 @@ The program needs the [Visual C++ runtime](https://learn.microsoft.com/cpp/windo
    ```
    set WR_ROOT=C:\winroid\system
    set WR_DATA=C:\winroid\data\myapp
-   droid -apk myapp.apk
+   droid -apk demo\demo.apk
    ```
 
 > **`-apk` has no sandbox.** The app's native code runs with your rights and your network. Use it only for apps you trust. For anything else use host mode.

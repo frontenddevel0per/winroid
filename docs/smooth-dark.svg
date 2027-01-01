@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 236" width="880" height="236" role="img" aria-label="Opening a screen: 308 frames per second with the JIT, 229 with the interpreter only, on a 390 Hz monitor; slowest frame 7.3 and 19.6 ms" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="880" height="236" rx="12" fill="#0d1117"/>
+<text x="28.0" y="40.0" font-size="17" fill="#efefef" font-weight="600" text-anchor="start">Frames per second, opening a screen</text>
+<text x="28.0" y="78.0" font-size="14" fill="#9aa3ae" font-weight="400" text-anchor="start">A usual phone</text>
+<path d="M152.0 60h29.8a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-29.8z" fill="#262c36"/>
+<text x="194.8" y="78.0" font-size="14" fill="#efefef" font-weight="400" text-anchor="start">60</text>
+<text x="28.0" y="118.0" font-size="14" fill="#9aa3ae" font-weight="400" text-anchor="start">Interpreter only</text>
+<path d="M152.0 100h125.2a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-125.2z" fill="#5c6571"/>
+<text x="290.2" y="118.0" font-size="14" fill="#efefef" font-weight="400" text-anchor="start">229</text>
+<text x="28.0" y="158.0" font-size="14" fill="#efefef" font-weight="600" text-anchor="start">With JIT</text>
+<path d="M152.0 140h169.7a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-169.7z" fill="#0aac23"/>
+<text x="334.7" y="158.0" font-size="14" fill="#efefef" font-weight="600" text-anchor="start">308</text>
+<text x="28.0" y="198.0" font-size="14" fill="#9aa3ae" font-weight="400" text-anchor="start">The monitor itself</text>
+<path d="M152.0 180h216.0a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-216.0z" fill="#262c36"/>
+<text x="381.0" y="198.0" font-size="14" fill="#efefef" font-weight="400" text-anchor="start">390</text>
+<text x="456.0" y="40.0" font-size="17" fill="#efefef" font-weight="600" text-anchor="start">Slowest frame, opening a screen</text>
+<text x="456.0" y="78.0" font-size="14" fill="#9aa3ae" font-weight="400" text-anchor="start">60 fps needs</text>
+<path d="M580.0 60h183.4a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-183.4z" fill="#262c36"/>
+<text x="776.4" y="78.0" font-size="14" fill="#efefef" font-weight="400" text-anchor="start">16.7 ms</text>
+<text x="456.0" y="118.0" font-size="14" fill="#9aa3ae" font-weight="400" text-anchor="start">Interpreter only</text>
+<path d="M580.0 100h216.0a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-216.0z" fill="#5c6571"/>
+<text x="809.0" y="118.0" font-size="14" fill="#efefef" font-weight="400" text-anchor="start">19.6 ms</text>
+<text x="456.0" y="158.0" font-size="14" fill="#efefef" font-weight="600" text-anchor="start">With JIT</text>
+<path d="M580.0 140h77.9a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-77.9z" fill="#0aac23"/>
+<text x="670.9" y="158.0" font-size="14" fill="#efefef" font-weight="600" text-anchor="start">7.3 ms</text>
+</svg>
